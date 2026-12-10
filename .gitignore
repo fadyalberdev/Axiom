@@ -37,3 +37,9 @@ tmp/
 test-results/
 **/test-results/
 **/playwright-report/
+# Saved browser sessions from Playwright (contain live auth tokens)
+**/playwright/.auth/
+
+# Local AI tooling config
+.mcp.json
+skills-lock.json
