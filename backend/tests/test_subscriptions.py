@@ -95,7 +95,8 @@ def test_webhook_reads_metadata_from_stripe_object():
     }, "key")
 
     md = _field(sub, "metadata")
-    assert not isinstance(md, dict)  # the exact trap the old code fell into
+    # Depending on the stripe-python version, StripeObject may or may not be a
+    # dict subclass. _field must read it correctly either way.
     assert _field(md, "user_id") == "u-123"
     assert _field(md, "plan") == "pro"
     # Basil API moved current_period_end onto items; helper must find it.
