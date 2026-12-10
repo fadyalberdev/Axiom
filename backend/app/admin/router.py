@@ -83,6 +83,20 @@ def _verify_admin_token(token: str) -> str:
     return payload["sub"]
 
 
+_PLACEHOLDER_ADMIN_PASSWORDS = {"", "changeme", "change-me-in-production"}
+
+
+def _check_admin_credentials(username: str, password: str) -> None:
+    """Reject the login unless a real admin password is configured and matches."""
+    if settings.admin_password in _PLACEHOLDER_ADMIN_PASSWORDS:
+        # Never accept the default password, even if someone forgets to set it.
+        raise HTTPException(status_code=503, detail="Admin login is not configured")
+    ok_user = secrets.compare_digest(username, settings.admin_username)
+    ok_pass = secrets.compare_digest(password, settings.admin_password)
+    if not (ok_user and ok_pass):
+        raise HTTPException(status_code=401, detail="Invalid admin credentials")
+
+
 def get_admin(request: Request) -> str:
     """Authenticate admin via Bearer token (frontend) or Basic Auth (API tools)."""
     auth = request.headers.get("Authorization", "")
@@ -99,10 +113,7 @@ def get_admin(request: Request) -> str:
             username, password = decoded.split(":", 1)
         except Exception:
             raise HTTPException(status_code=401, detail="Invalid Basic auth header")
-        ok_user = secrets.compare_digest(username, settings.admin_username)
-        ok_pass = secrets.compare_digest(password, settings.admin_password)
-        if not (ok_user and ok_pass):
-            raise HTTPException(status_code=401, detail="Invalid admin credentials")
+        _check_admin_credentials(username, password)
         return username
 
     raise HTTPException(status_code=401, detail="Missing Authorization header")
@@ -133,10 +144,7 @@ def _count(table: str) -> int:
 @router.post("/auth/login", response_model=AdminLoginResponse)
 async def admin_login(body: AdminLoginRequest):
     """Validate admin credentials and return a signed JWT."""
-    ok_user = secrets.compare_digest(body.username, settings.admin_username)
-    ok_pass = secrets.compare_digest(body.password, settings.admin_password)
-    if not (ok_user and ok_pass):
-        raise HTTPException(status_code=401, detail="Invalid admin credentials")
+    _check_admin_credentials(body.username, body.password)
     return AdminLoginResponse(token=_create_admin_token(body.username))
 
 

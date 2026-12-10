@@ -155,3 +155,28 @@ def test_admin_fraud_review(client, mock_supabase):
     )
     assert res.status_code == 200
     assert res.json()["message"] == "Listing approved"
+
+
+# ── Login rate limit ──────────────────────────────────────────────────────────
+
+def test_admin_login_rejects_default_password(client, monkeypatch):
+    """With the placeholder password still configured, nobody can log in, not even with it."""
+    monkeypatch.setattr(settings, "admin_password", "changeme")
+    resp = client.post("/api/admin/auth/login", json={"username": "admin", "password": "changeme"})
+    assert resp.status_code == 503
+
+
+def test_admin_login_success(client, monkeypatch):
+    monkeypatch.setattr(settings, "admin_password", "a-real-strong-password")
+    resp = client.post("/api/admin/auth/login", json={"username": "admin", "password": "a-real-strong-password"})
+    assert resp.status_code == 200
+    assert resp.json()["token"]
+
+
+def test_admin_login_is_rate_limited(client, monkeypatch):
+    """Repeated wrong passwords get 429 after 5 tries, so the admin password can't be brute-forced."""
+    monkeypatch.setattr(settings, "admin_password", "a-real-strong-password")
+    body = {"username": "admin", "password": "wrong-password"}
+    statuses = [client.post("/api/admin/auth/login", json=body).status_code for _ in range(6)]
+    assert statuses[:5] == [401] * 5
+    assert statuses[5] == 429

@@ -38,6 +38,7 @@ _RATE_RULES = [
     ("/api/ai/", 10, 60),       # AI endpoints: 10 req/min per IP (Ollama cost)
     ("/api/auth/login", 5, 60), # Login brute-force protection
     ("/api/auth/signup", 5, 60),
+    ("/api/admin/auth/login", 5, 60),  # Admin password guessing
 ]
 
 

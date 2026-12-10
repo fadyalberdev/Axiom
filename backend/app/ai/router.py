@@ -296,10 +296,12 @@ def _detect_property_search(message: str) -> int:
         "i'm looking", "search for", "any ", "budget",
         "أريد", "أبحث", "ابحث", "دور على", "ابحث عن",
     ]
-    if any(p in msg for p in intent_phrases):
+    has_intent = any(p in msg for p in intent_phrases)
+    if has_intent:
         score += 25
 
-    if re.search(r'\b\d[\d,]*\s*(k|m|egp|pound|جنيه)\b|\begp\b', msg):
+    has_price = bool(re.search(r'\b\d[\d,]*\s*(k|m|egp|pound|جنيه)\b|\begp\b', msg))
+    if has_price:
         score += 25
 
     # Bedroom/bathroom/size shorthand patterns (e.g. "3bd", "2ba", "300m2", "300sqm")
@@ -319,9 +321,12 @@ def _detect_property_search(message: str) -> int:
     if any(w in msg for w in amenity_words) or re.search(r"\ba/?c\b", msg):
         score += 20
 
+    # A general question ("how does renting work in egypt") mentions places and
+    # property words but is not a search. Only treat it as one when it also
+    # carries a concrete search signal such as "show me" or a budget.
     question_words = ["how ", "what is", "explain", "كيف", "ما هو"]
-    if any(w in msg for w in question_words) and score <= 40:
-        score -= 30
+    if any(w in msg for w in question_words) and not (has_intent or has_price):
+        score -= 40
 
     return score
 
