@@ -175,9 +175,7 @@ def test_description_success(client, mock_supabase, auth_header):
     _, mock_admin = mock_supabase
     ollama = _get_ollama(client)
     ollama.health = AsyncMock(return_value=True)
-    ollama.generate = AsyncMock(
-        return_value='{"english": "A lovely apartment.", "arabic": "شقة رائعة."}'
-    )
+    ollama.generate = AsyncMock(return_value="A lovely apartment.")
 
     # Auth: profile lookup
     mock_admin.table("profiles").select("*").eq(
@@ -199,9 +197,7 @@ def test_description_success(client, mock_supabase, auth_header):
         headers=auth_header,
     )
     assert resp.status_code == 200
-    data = resp.json()
-    assert data["english"] == "A lovely apartment."
-    assert data["arabic"] == "شقة رائعة."
+    assert resp.json() == {"description": "A lovely apartment."}
 
 
 def test_description_ollama_down(client, mock_supabase, auth_header):
@@ -507,7 +503,7 @@ def test_description_rag_with_neighborhood_context(client, mock_supabase, auth_h
         )
 
     assert resp.status_code == 200
-    assert "english" in resp.json()
+    assert "description" in resp.json()
     assert "New Cairo is a planned satellite city" in captured_system.get("value", "")
 
 
@@ -539,9 +535,8 @@ def test_description_rag_no_chunks_fallback(client, mock_supabase, auth_header):
         )
 
     assert resp.status_code == 200
-    data = resp.json()
-    assert data["english"] == "A lovely apartment."
-    assert data["arabic"] == "شقة رائعة."
+    # The model sometimes wraps its answer in JSON; the endpoint recovers the English text.
+    assert resp.json() == {"description": "A lovely apartment."}
 
 
 # ─── Recommendations explain tests (REQ-RAG-11) ───────────────────────────────
@@ -914,3 +909,7 @@ def test_build_listing_refs_shape():
     assert refs[0]["id"] == "abc"
     assert refs[0]["price"] == 1000000.0
     assert "embedding" not in refs[0]
+
+
+def test_detect_property_search_question_with_budget_still_searches():
+    assert _detect_property_search("what is available in cairo under 2m egp") >= 40
